@@ -1,0 +1,7 @@
+{
+  "name": "joker-root",
+  "scripts": {
+    "build": "cd joker-online && npm install",
+    "start": "cd joker-online && node server.js"
+  }
+}
