@@ -613,6 +613,20 @@ io.on('connection', (socket) => {
     socket.emit('roomChat', room.chat);
     emitRoom(room);
     emitRooms();
+    // ოთხივე ადგილი შეივსო -> თამაში ავტომატურად იწყება
+    if (room.seats.every(Boolean)) {
+      if (room.autoStart) clearTimeout(room.autoStart);
+      room.autoStart = setTimeout(() => {
+        room.autoStart = null;
+        if (![...rooms.values()].includes(room)) return;
+        if (room.status !== 'lobby' || !room.seats.every(Boolean)) return;
+        room.game = new Game(room.mode);
+        room.status = 'playing';
+        emitRoom(room);
+        emitRooms();
+        advance(room);
+      }, Math.max(50, 2000 * SPEED));
+    }
   });
 
   socket.on('room:leave', () => leaveRoom(user.id));

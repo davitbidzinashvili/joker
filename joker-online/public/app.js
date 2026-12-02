@@ -357,7 +357,6 @@ function seatEl(R, seatIdx, pos) {
     wrap.append(h('div', { class: 'av empty' }, '+'));
     if (R.status === 'lobby') {
       const acts = h('div', { class: 'acts' });
-      if (isHost) acts.append(h('button', { class: 'small', onclick: () => S.socket.emit('room:addBot', { seat: seatIdx }) }, '+ ბოტი'));
       wrap.append(acts);
     }
     return wrap;
@@ -447,7 +446,7 @@ function renderTable() {
         h('h2', { style: 'margin:0 0 6px' }, 'ელოდებით მოთამაშეებს'),
         h('div', null, R.mode === 'pairs' ? 'წყვილებში პარტნიორები ერთმანეთის პირდაპირ სხედან' : 'ყველა თავისთვის თამაშობს'),
         h('div', { class: 'muted', style: 'margin:6px 0 12px' }, 'მეგობრებს უთხარი კოდი: ' + R.codes.mine),
-        isHost ? h('button', { class: 'gbtn', style: 'width:auto;padding:10px 26px', disabled: !full, onclick: () => S.socket.emit('room:start') }, full ? '▶ თამაშის დაწყება' : 'საჭიროა 4 მოთამაშე (ან ბოტი)') : h('div', { class: 'muted' }, 'ელოდებით მაგიდის მფლობელს...'))
+        isHost ? h('button', { class: 'gbtn', style: 'width:auto;padding:10px 26px', disabled: !full, onclick: () => S.socket.emit('room:start') }, full ? '▶ თამაშის დაწყება' : 'საჭიროა 4 მოთამაშე') : h('div', { class: 'muted' }, 'ელოდებით მაგიდის მფლობელს...'))
     );
   } else {
     const tcard = trumpCardOf(G);
@@ -521,9 +520,9 @@ function renderWait(R, el) {
         : null,
       h('div', { class: 'wfoot' },
         h('button', { class: 'wleave', onclick: () => { leaveVoiceLocal(); S.socket.emit('room:leave'); } }, '‹ გაუქმება'),
-        isHost
-          ? h('button', { class: 'gbtn wstart', disabled: !full, onclick: () => S.socket.emit('room:start') }, full ? '▶ თამაშის დაწყება' : 'ელოდები მოთამაშეებს (' + count + '/4) ან დაამატე ბოტი')
-          : h('div', { class: 'muted' }, full ? 'ელოდები მაგიდის მფლობელს...' : 'ელოდები დანარჩენ მოთამაშეებს...'))));
+        full
+          ? (isHost ? h('button', { class: 'gbtn wstart', onclick: () => S.socket.emit('room:start') }, '▶ თამაშის დაწყება') : h('div', { class: 'muted' }, 'თამაში იწყება...'))
+          : h('div', { class: 'muted' }, 'ელოდები მოთამაშეებს (' + count + '/4)...'))));
 }
 
 /* ---------- ქულების ცხრილი: ჩვეულებრივ მიმდინარე პულკა, ჰოვერზე — ოთხივე ---------- */
