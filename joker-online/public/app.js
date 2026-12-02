@@ -288,12 +288,18 @@ function toggleChat() {
   if (S.chatOpen && l) l.scrollTop = l.scrollHeight;
 }
 
+function doLeave() {
+  S.modal = null;
+  renderModal();
+  leaveVoiceLocal();
+  S.socket.emit('room:leave');
+}
+
 function leaveTable() {
   const R = S.room;
-  if (!R || R.status !== 'playing' || confirm('თამაშიდან გასვლისას შენს მაგივრად ავტომატი ითამაშებს. იმავე კოდით შეძლებ დაბრუნებას. გასვლა?')) {
-    leaveVoiceLocal();
-    S.socket.emit('room:leave');
-  }
+  if (!R || R.status !== 'playing') return doLeave();
+  S.modal = 'confirmLeave'; // confirm() სრულ ეკრანზე იბლოკება, ამიტომ საკუთარი ფანჯარა
+  renderModal();
 }
 
 function toggleFS() {
@@ -680,6 +686,12 @@ function renderModal() {
   const R = S.room;
   if (S.modal === 'score' && R && R.game) {
     m.append(h('div', { class: 'overlay', onclick: (e) => { if (e.target.classList.contains('overlay')) { S.modal = null; renderModal(); } } }, scoreModal(R)));
+  } else if (S.modal === 'confirmLeave') {
+    m.append(h('div', { class: 'overlay', onclick: (e) => { if (e.target.classList.contains('overlay')) { S.modal = null; renderModal(); } } },
+      h('div', { class: 'modalbox', style: 'max-width:380px' },
+        h('h2', null, 'მაგიდიდან გასვლა'),
+        h('p', { class: 'muted' }, 'შენს მაგივრად ავტომატი ითამაშებს. დასაბრუნებლად იგივე კოდი შეიყვანე.'),
+        h('div', { class: 'btnrow' }, h('button', { class: 'primary', onclick: doLeave }, 'გასვლა'), h('button', { onclick: () => { S.modal = null; renderModal(); } }, 'დარჩენა')))));
   } else if (R && R.game && R.game.phase === 'gameOver' && S.modal !== 'closed') {
     m.append(h('div', { class: 'overlay' }, finalModal(R)));
   }
@@ -722,13 +734,23 @@ function finalModal(R) {
 
 /* ===================== ხმოვანი კავშირი (WebRTC) ===================== */
 S.voice = { on: false, muted: false, stream: null, peers: new Map(), localMuted: new Set() };
-const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] };
+let ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }], iceCandidatePoolSize: 4 };
+async function loadIce() {
+  try {
+    const r = await fetch('/api/ice');
+    const d = await r.json();
+    if (d && Array.isArray(d.iceServers)) ICE = { iceServers: d.iceServers, iceCandidatePoolSize: 4 };
+  } catch (e) {}
+}
+// მობილურ ბრაუზერებში უცხო ხმა ხანდახან დაბლოკილია, პირველ შეხებაზე ვაგრძელებთ
+document.addEventListener('pointerdown', () => { for (const p of S.voice.peers.values()) if (p.audio && p.audio.paused) p.audio.play().catch(() => {}); }, true);
 
 function renderVoice() {
   if (S.screen === 'room' && S.room) renderTable();
 }
 
 async function joinVoice() {
+  await loadIce();
   try {
     S.voice.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
   } catch (e) {
@@ -788,7 +810,19 @@ function createPeer(id, initiator) {
   V.stream.getTracks().forEach((t) => pc.addTrack(t, V.stream));
   pc.onicecandidate = (e) => e.candidate && S.socket.emit('voice:signal', { to: id, data: { candidate: e.candidate } });
   pc.ontrack = (e) => { audio.srcObject = e.streams[0]; audio.play().catch(() => {}); };
-  pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') toast('ხმის კავშირი ვერ დამყარდა (შესაძლოა ქსელი ბლოკავს)'); };
+  let retries = 0;
+  const retry = () => {
+    if (!initiator || retries >= 3 || !V.peers.has(id)) return;
+    retries++;
+    pc.restartIce();
+  };
+  pc.oniceconnectionstatechange = () => {
+    if (pc.iceConnectionState === 'failed') retry();
+    if (pc.iceConnectionState === 'disconnected') setTimeout(() => { if (pc.iceConnectionState === 'disconnected') retry(); }, 4000);
+  };
+  pc.onconnectionstatechange = () => {
+    if (pc.connectionState === 'failed' && retries >= 3) toast('ხმის კავშირი ვერ დამყარდა. სცადე ხმის გამორთვა/ჩართვა ან სხვა ქსელი');
+  };
   if (initiator) {
     pc.onnegotiationneeded = async () => {
       try {
@@ -825,7 +859,9 @@ async function onVoiceSignal({ from, data }) {
 /* ===================== Socket ===================== */
 function connectSocket() {
   if (S.socket) S.socket.disconnect();
-  const socket = io({ auth: { token: S.token } });
+  // fresh: ახალი გვერდის გახსნისას ძველ მაგიდაში ავტომატურად აღარ ვბრუნდებით; ქსელის წუთიერი წყვეტისას (ავტო-რეკონექტი) კი ვრჩებით
+  const socket = io({ auth: (cb) => cb({ token: S.token, fresh: !S.everConnected }) });
+  socket.on('connect', () => { S.everConnected = true; });
   S.socket = socket;
 
   socket.on('connect_error', (err) => {

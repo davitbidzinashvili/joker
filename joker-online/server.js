@@ -202,6 +202,23 @@ app.post('/api/register/verify', (req, res) => {
   res.json({ done: false, need: p.need, error: wrong.length ? wrong.join(' და ') + ' კოდი არასწორია' : undefined });
 });
 
+/* ხმოვანი კავშირის ICE სერვერები: STUN + TURN (TURN სჭირდება მობილურ/კორპორატიულ ქსელებს).
+   საკუთარი TURN: TURN_URL="turn:host:3478,turns:host:443?transport=tcp" TURN_USER=... TURN_PASS=...
+   თუ არ არის მითითებული, გამოიყენება უფასო საჯარო OpenRelay (შეზღუდული, ყოველთვის სანდო არაა). */
+app.get('/api/ice', (_req, res) => {
+  const iceServers = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:global.stun.twilio.com:3478'] }];
+  if (process.env.TURN_URL) {
+    iceServers.push({ urls: process.env.TURN_URL.split(',').map((x) => x.trim()), username: process.env.TURN_USER || '', credential: process.env.TURN_PASS || '' });
+  } else {
+    iceServers.push({
+      urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp', 'turns:openrelay.metered.ca:443?transport=tcp'],
+      username: 'openrelayproject',
+      credential: 'openrelayproject',
+    });
+  }
+  res.json({ iceServers });
+});
+
 /* შესვლა მხოლოდ სახელით (რეგისტრაციის გარეშე) */
 app.post('/api/guest', (req, res) => {
   if (limited(req, 60)) return res.status(429).json({ error: 'ძალიან ბევრი მცდელობა, სცადეთ ცოტა ხანში' });
@@ -537,6 +554,8 @@ io.on('connection', (socket) => {
   socket.emit('me', publicUser(user));
   socket.emit('lobbyChat', lobbyChat);
 
+  // ახალი გვერდი (არა რეკონექტი): ძველი მაგიდა მხოლოდ იმავე კოდით შეყვანისას უბრუნდება
+  if (socket.handshake.auth && socket.handshake.auth.fresh && getRoom(socket)) leaveRoom(user.id, { silent: true });
   const existing = getRoom(socket);
   if (existing) {
     socket.join('room:' + existing.code);
