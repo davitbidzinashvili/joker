@@ -297,9 +297,22 @@ function leaveTable() {
 }
 
 function toggleFS() {
-  if (document.fullscreenElement) document.exitFullscreen();
-  else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
+  const el = document.documentElement;
+  const req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (document.fullscreenElement || document.webkitFullscreenElement) {
+    (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+  } else if (req) {
+    const r = req.call(el);
+    // სრულ ეკრანზე ტელეფონი ავტომატურად ჰორიზონტალურად ტრიალდება (Android)
+    const lock = () => { try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} };
+    if (r && r.then) r.then(lock).catch(() => {}); else lock();
+  } else {
+    toast('iPhone-ზე: Safari → გაზიარება → „საწყის ეკრანზე დამატება“, მერე სრულ ეკრანზე გაიხსნება');
+  }
 }
+document.addEventListener('fullscreenchange', () => {
+  if (!document.fullscreenElement) { try { screen.orientation.unlock(); } catch (e) {} }
+});
 
 function renderRoom() {
   applyChat();
@@ -351,6 +364,13 @@ function seatEl(R, seatIdx, pos) {
   const isHost = R.hostId === S.me.id;
   const inGame = G && G.phase !== 'gameOver';
   const wrap = h('div', { class: 'sw ' + pos });
+  if (G && G.trick) {
+    const jp = G.trick.plays.find((x) => x.seat === seatIdx && x.card.joker);
+    if (jp) {
+      const txt = jp.jokerSuit ? (jp.jokerMode === 'low' ? 'დაბალი ' : 'მაღალი ') + SUIT_SYM[jp.jokerSuit] : (jp.jokerMode === 'low' ? 'გატანება' : 'მოჯოკვრა');
+      wrap.append(h('div', { class: 'jbadge' + (jp.jokerSuit && isRed(jp.jokerSuit) ? ' red' : '') }, txt));
+    }
+  }
   const turn = inGame && ((G.phase === 'playing' && G.turn === seatIdx) || (G.phase === 'bidding' && G.bidTurn === seatIdx) || (G.phase === 'chooseTrump' && G.trumpChooser === seatIdx));
 
   if (!s) {
@@ -450,12 +470,18 @@ function renderTable() {
     );
   } else {
     const tcard = trumpCardOf(G);
-    frag.append(h('div', { class: 'trumpcard' }, tcard ? cardEl(tcard) : h('div', { class: 'card img back' }, h('img', { src: 'cards/back.png', alt: '', draggable: 'false' })), h('div', { class: 'tclabel' }, !tcard ? 'კოზირი ირჩევა...' : tcard.joker ? 'უკოზირო' : 'კოზირი')));
+    frag.append(h('div', { class: 'trumpcard' }, tcard ? cardEl(tcard) : h('div', { class: 'card img back' }, h('img', { src: 'cards/back.png', alt: '', draggable: 'false' })), h('div', { class: 'tclabel' }, !tcard ? 'კოზირი ირჩევა...' : tcard.joker ? 'უკოზირო' : 'კოზირი'),
+      (() => {
+        if (G.phase === 'bidding' || G.phase === 'chooseTrump' || G.bids.some((b) => b == null)) return null;
+        const diff = G.bids.reduce((a, b) => a + b, 0) - G.cards;
+        if (diff === 0) return null;
+        return h('div', { class: 'tcdiff ' + (diff < 0 ? 'cut' : 'stuff') }, diff < 0 ? 'წაგლეჯვა: ' + -diff : 'შეტენვა: ' + diff);
+      })()));
     for (const p of G.trick.plays) {
       const rel = (p.seat - my + 4) % 4;
       let lbl = null;
       if (p.card.joker) lbl = p.jokerSuit ? (p.jokerMode === 'low' ? 'დაბალი ' : 'მაღალი ') + SUIT_SYM[p.jokerSuit] : (p.jokerMode === 'low' ? 'გატანება' : 'მოჯოკვრა');
-      area.append(h('div', { class: 'pc p' + rel + (G.phase === 'trickEnd' && G.winner === p.seat ? ' win' : '') }, cardEl(p.card), lbl ? h('div', { class: 'jl' }, lbl) : null));
+      area.append(h('div', { class: 'pc p' + rel + (G.phase === 'trickEnd' && G.winner === p.seat ? ' win' : '') }, cardEl(p.card)));
     }
   }
   frag.append(area);

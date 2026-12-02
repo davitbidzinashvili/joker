@@ -643,3 +643,26 @@ body { font-weight: 400; }
 .sw:has(.jpick) { z-index: 90; }
 .jpick { bottom: 60px; }
 @media (orientation: landscape) and (max-height: 520px) { .jpick { bottom: 30px; } }
+
+/* ---- ჯოკერის წარწერა ავატარზე ---- */
+.jbadge { position: absolute; left: 50%; top: -14px; transform: translateX(-50%); z-index: 30; padding: 3px 12px; border-radius: 12px; background: #fdd835; color: #1a1a1a; font-size: 13px; white-space: nowrap; box-shadow: 0 3px 10px #0008; pointer-events: none; }
+.jbadge.red { color: #c62828; }
+@media (orientation: landscape) and (max-height: 520px) { .jbadge { font-size: 10px; padding: 2px 8px; top: -11px; } }
+
+/* ჯოკერის წარწერა მთლიან ავატარზე (დროებით) */
+.jbadge { left: 0; top: 0; transform: none; width: 100%; aspect-ratio: 1; border-radius: 50%; padding: 0 8px; display: grid; place-items: center; text-align: center; white-space: normal; font-size: 16px; line-height: 1.15; font-weight: 500; background: rgba(253, 216, 53, .96); box-shadow: 0 0 0 3px #fff8, 0 6px 18px #0009; animation: jpop .18s ease-out; }
+@keyframes jpop { from { transform: scale(.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@media (orientation: landscape) and (max-height: 520px) { .jbadge { font-size: 10px; padding: 0 3px; top: 0; } }
+
+/* წაგლეჯვა / შეტენვა კოზირის ქვეშ */
+.tcdiff { margin-top: 3px; font-size: 14px; font-weight: 500; text-align: center; white-space: nowrap; }
+.tcdiff.cut { color: #7fe3a0; }
+.tcdiff.stuff { color: #ff9e80; }
+@media (orientation: landscape) and (max-height: 520px) { .tcdiff { font-size: 10px; } }
+
+/* სრული ეკრანის ღილაკი მობილურზეც + მობილური ფარდის ღილაკი */
+.rotfs { margin-top: 10px; padding: 12px 18px; border-radius: 12px; background: var(--accent); border: 0; font-size: 15px; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .fsbtn:not(.exitbtn) { display: block !important; right: 8px; }
+  .exitbtn { right: 48px; }
+}
