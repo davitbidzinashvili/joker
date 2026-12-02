@@ -321,7 +321,7 @@ function renderRoom() {
 }
 
 function cardSrc(c) {
-  return 'cards/' + (c.joker ? (c.id === 'J2' ? 'J2' : 'J1') : c.suit + c.rank) + '.png';
+  return 'cards/' + (c.joker ? (c.id === 'J2' ? 'J2' : 'J1') : c.suit + c.rank) + '.png?v=2';
 }
 
 function cardEl(c, cls = '') {
@@ -470,7 +470,7 @@ function renderTable() {
     );
   } else {
     const tcard = trumpCardOf(G);
-    frag.append(h('div', { class: 'trumpcard' }, tcard ? cardEl(tcard) : h('div', { class: 'card img back' }, h('img', { src: 'cards/back.png', alt: '', draggable: 'false' })), h('div', { class: 'tclabel' }, !tcard ? 'კოზირი ირჩევა...' : tcard.joker ? 'უკოზირო' : 'კოზირი'),
+    frag.append(h('div', { class: 'trumpcard' }, tcard ? cardEl(tcard) : h('div', { class: 'card img back' }, h('img', { src: 'cards/back.png?v=2', alt: '', draggable: 'false' })), h('div', { class: 'tclabel' }, !tcard ? 'კოზირი ირჩევა...' : tcard.joker ? 'უკოზირო' : 'კოზირი'),
       (() => {
         if (G.phase === 'bidding' || G.phase === 'chooseTrump' || G.bids.some((b) => b == null)) return null;
         const diff = G.bids.reduce((a, b) => a + b, 0) - G.cards;
