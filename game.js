@@ -148,6 +148,7 @@ class Game {
     this.bids = [null, null, null, null];
     this.bidTurn = (this.dealer + 1) % 4;
     this.tricksWon = [0, 0, 0, 0];
+    this.lastTrick = null;
     this.trick = { plays: [] };
     this.turn = null;
     this.winner = null;
@@ -236,6 +237,7 @@ class Game {
 
   finishTrick() {
     if (this.phase !== 'trickEnd') return;
+    this.lastTrick = { plays: this.trick.plays.map((x) => ({ ...x })), winner: this.winner };
     if (this.hands.every((h) => h.length === 0)) {
       this.endDeal();
       return;
@@ -333,6 +335,7 @@ class Game {
       turn: g.turn,
       bidTurn: g.bidTurn,
       trick: { plays: g.trick ? g.trick.plays : [], ledSuit: g.trick ? ledSuit(g.trick) : null },
+      lastTrick: g.lastTrick || null,
       winner: g.winner,
       hand,
       legal,

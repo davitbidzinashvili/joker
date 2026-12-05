@@ -447,6 +447,25 @@ function trumpLabel(G) {
   return h('span', { class: 'big', style: 'color:' + (isRed(G.trump) ? '#ff6b6b' : '#fff') }, SUIT_SYM[G.trump]);
 }
 
+/* ბოლო გასული ხელი: მარჯვნივ ქვემოთ ამობრუნებული კარტი, შეხებისას 2 წამით ჩანს */
+function lastTrickEl(R, T) {
+  const open = Date.now() < (S.lastUntil || 0);
+  const wrap = h('div', { class: 'lastwrap' });
+  if (open) {
+    wrap.append(h('div', { class: 'lastpanel' },
+      h('div', { class: 'lastttl' }, 'წინა ხელი'),
+      h('div', { class: 'lastrow' }, T.plays.map((p) => h('div', { class: 'lastcell' + (p.seat === T.winner ? ' win' : '') },
+        cardEl(p.card), h('div', { class: 'lastname' }, (R.seats[p.seat] || {}).name || ''))))));
+  }
+  wrap.append(h('button', { class: 'lastbtn', title: 'წინა ხელი', onclick: () => {
+    S.lastUntil = Date.now() + 2000;
+    renderTable();
+    clearTimeout(S.lastTimer);
+    S.lastTimer = setTimeout(renderTable, 2050);
+  } }, h('img', { src: 'cards/back.png?v=2', alt: '', draggable: 'false' })));
+  return wrap;
+}
+
 function renderTable() {
   const R = S.room;
   const G = R.game;
@@ -475,6 +494,7 @@ function renderTable() {
         isHost ? h('button', { class: 'gbtn', style: 'width:auto;padding:10px 26px', disabled: !full, onclick: () => S.socket.emit('room:start') }, full ? '▶ თამაშის დაწყება' : 'საჭიროა 4 მოთამაშე') : h('div', { class: 'muted' }, 'ელოდებით მაგიდის მფლობელს...'))
     );
   } else {
+    if (G.lastTrick) frag.append(lastTrickEl(R, G.lastTrick));
     const tcard = trumpCardOf(G);
     frag.append(h('div', { class: 'trumpcard' }, tcard ? cardEl(tcard) : h('div', { class: 'card img back' }, h('img', { src: 'cards/back.png?v=2', alt: '', draggable: 'false' })), h('div', { class: 'tclabel' }, !tcard ? 'კოზირი ირჩევა...' : tcard.joker ? 'უკოზირო' : 'კოზირი'),
       (() => {
@@ -739,7 +759,7 @@ async function loadIce() {
   try {
     const r = await fetch('/api/ice');
     const d = await r.json();
-    if (d && Array.isArray(d.iceServers)) ICE = { iceServers: d.iceServers, iceCandidatePoolSize: 4 };
+    if (d && Array.isArray(d.iceServers)) { ICE = { iceServers: d.iceServers, iceCandidatePoolSize: 4 }; S.voice.customTurn = !!d.custom; }
   } catch (e) {}
 }
 // მობილურ ბრაუზერებში უცხო ხმა ხანდახან დაბლოკილია, პირველ შეხებაზე ვაგრძელებთ
@@ -804,6 +824,46 @@ function toggleLocalMute(userId) {
   renderTable();
 }
 
+/* ხმის დიაგნოსტიკა: თუ 12 წამში არ დაკავშირდა, ეკრანზე ჩანს რა ხდება (სქრინის გადაღება შეიძლება) */
+function showVoiceDiag() {
+  const V = S.voice;
+  const lines = [];
+  lines.push('მიკროფონი: ' + (V.stream && V.stream.getAudioTracks().length ? 'ჩართულია' : 'არ არის'));
+  lines.push('https: ' + (window.isSecureContext ? 'კი' : 'არა'));
+  lines.push('TURN: ' + (V.customTurn ? 'საკუთარი' : 'უფასო საჯარო'));
+  for (const [id, p] of V.peers) {
+    const name = (S.room && S.room.seats.find((x) => x && x.userId === id) || {}).name || id.slice(0, 4);
+    lines.push(name + ': ' + p.pc.connectionState + ' / ice ' + p.pc.iceConnectionState + ' / ' + (p.types.size ? [...p.types].join(',') : 'კანდიდატი არ არის') + (p.types.has('relay') ? '' : ' (relay არ არის)'));
+  }
+  let box = $('#vdiag');
+  if (!box) { box = h('div', { id: 'vdiag', class: 'vdiag' }); document.body.append(box); }
+  box.innerHTML = '';
+  box.append(h('b', null, 'ხმის დიაგნოსტიკა'), h('button', { class: 'jx', onclick: () => box.remove() }, '✕'), ...lines.map((t) => h('div', null, t)));
+}
+
+// ტელეფონის დაბლოკვა/სხვა აპზე გადასვლის შემდეგ ხმა ხშირად ჩერდება: დაბრუნებისას ვაგრძელებთ და საჭიროებისას მიკროფონს ვაახლებთ
+document.addEventListener('visibilitychange', async () => {
+  const V = S.voice;
+  if (document.visibilityState !== 'visible' || !V.on) return;
+  resumeAudio();
+  try {
+    const tr = V.stream && V.stream.getAudioTracks()[0];
+    if (!tr || tr.readyState === 'ended') {
+      const ns = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
+      const nt = ns.getAudioTracks()[0];
+      nt.enabled = !V.muted;
+      for (const p of V.peers.values()) {
+        const snd = p.pc.getSenders().find((x) => x.track && x.track.kind === 'audio') || p.pc.getSenders().find((x) => !x.track);
+        if (snd) await snd.replaceTrack(nt).catch(() => {});
+      }
+      V.stream = ns;
+    }
+  } catch (e) {}
+  for (const p of V.peers.values()) {
+    if (['failed', 'disconnected'].includes(p.pc.connectionState) && p.initiator) { try { p.pc.restartIce(); } catch (e) {} }
+  }
+});
+
 function closePeer(id) {
   const p = S.voice.peers.get(id);
   if (!p) return;
@@ -836,10 +896,17 @@ function createPeer(id, initiator) {
     document.body.append(audio);
   }
   audio.muted = V.localMuted.has(id);
-  const peer = { pc, audio, pending: [], remoteSet: false };
+  const peer = { pc, audio, pending: [], remoteSet: false, initiator };
   V.peers.set(id, peer);
   V.stream.getTracks().forEach((t) => pc.addTrack(t, V.stream));
-  pc.onicecandidate = (e) => e.candidate && S.socket.emit('voice:signal', { to: id, data: { candidate: e.candidate } });
+  peer.types = new Set();
+  pc.onicecandidate = (e) => {
+    if (!e.candidate) return;
+    const m = /typ (\w+)/.exec(e.candidate.candidate || '');
+    if (m) peer.types.add(m[1]);
+    S.socket.emit('voice:signal', { to: id, data: { candidate: e.candidate } });
+  };
+  setTimeout(() => { if (V.peers.get(id) === peer && pc.connectionState !== 'connected') showVoiceDiag(); }, 12000);
   pc.ontrack = (e) => {
     audio.removeAttribute('src');
     audio.srcObject = e.streams[0] || new MediaStream([e.track]);
@@ -874,6 +941,11 @@ function createPeer(id, initiator) {
 async function onVoiceSignal({ from, data }) {
   if (!S.voice.on) return;
   let peer = S.voice.peers.get(from);
+  const fp = (x) => ((x || '').match(/a=fingerprint:\S+ \S+/) || [''])[0];
+  if (peer && data.sdp && data.sdp.type === 'offer' && peer.pc.remoteDescription && fp(peer.pc.remoteDescription.sdp) && fp(data.sdp.sdp) !== fp(peer.pc.remoteDescription.sdp)) {
+    closePeer(from); // იმავე მოთამაშემ თავიდან შემოაღწია: ძველი კავშირი უვარგისია
+    peer = null;
+  }
   if (!peer) peer = createPeer(from, false);
   const pc = peer.pc;
   try {
@@ -936,7 +1008,14 @@ function connectSocket() {
     refresh();
   });
   socket.on('toast', toast);
-  socket.on('voice:peers', (ids) => { for (const id of ids) if (!S.voice.peers.has(id)) createPeer(id, true); });
+  socket.on('voice:peers', (ids) => {
+    for (const id of ids) {
+      const ex = S.voice.peers.get(id);
+      if (ex && ex.pc.connectionState === 'connected') continue;
+      if (ex) closePeer(id);
+      createPeer(id, true);
+    }
+  });
   socket.on('voice:signal', onVoiceSignal);
   socket.on('voice:left', ({ userId }) => closePeer(userId));
   socket.on('disconnect', () => { for (const id of [...S.voice.peers.keys()]) closePeer(id); });
