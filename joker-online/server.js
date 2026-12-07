@@ -91,7 +91,7 @@ const EXTRA_ORIGINS = (process.env.CLIENT_ORIGINS || '').split(',').map((x) => x
 function originAllowed(origin) {
   if (!origin) return true;
   if (EXTRA_ORIGINS.includes(origin)) return true;
-  return /^https:\/\/[a-z0-9-]+\.netlify\.app$/i.test(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+  return /^https:\/\/[a-z0-9-]+\.(netlify\.app|github\.io)$/i.test(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
 }
 app.use((req, res, next) => {
   const origin = req.headers.origin;

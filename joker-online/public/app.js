@@ -565,7 +565,7 @@ function renderWait(R, el) {
   const isHost = R.hostId === S.me.id;
   const count = R.seats.filter(Boolean).length;
   const full = count === 4;
-  const linkOf = (code) => location.origin + '/?p=' + code;
+  const linkOf = (code) => location.origin + location.pathname.replace(/[^/]*$/, '') + '?p=' + code;
   const copyRow = (label, code) =>
     h('div', { class: 'crow' }, h('div', { class: 'clabel' }, label), h('div', { class: 'cval' }, code),
       h('button', { class: 'cbtn', title: 'კოდის კოპირება', onclick: () => copyText(code, 'კოდი დაკოპირდა') }, icon('copy')),
