@@ -18,10 +18,36 @@ function h(tag, props, ...kids) {
   }
   return el;
 }
-const SUIT_SYM = { S: '♠', H: '♥', D: '♦', C: '♣' };
+const SUIT_SYM = { S: '♠︎', H: '♥︎', D: '♦︎', C: '♣︎' };
 const RANK_LBL = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
 const rankLabel = (r) => RANK_LBL[r] || String(r);
 const isRed = (s) => s === 'H' || s === 'D';
+
+/* localStorage ზოგ ბრაუზერში (Safari private, შიდა ბრაუზერები) დაბლოკილია — შეცდომა არ უნდა გააჩეროს აპი */
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} },
+};
+
+/* SVG ხატულები: emoji ყველა სისტემაზე სხვანაირად ჩანს, ზოგი (⏻ ⛶ ⧉) Windows-ზე საერთოდ ცარიელი კვადრატია */
+const ICONS = {
+  power: '<path d="M12 3v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/>',
+  full: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+  micoff: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M3 3l18 18"/>',
+  speaker: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>',
+  speakeroff: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/>',
+  chat: '<path d="M4 5h16v11H9l-5 4z"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+};
+function icon(name) {
+  const t = document.createElement('template');
+  t.innerHTML = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[name] + '</svg>';
+  return t.content.firstChild;
+}
 
 function toast(text) {
   const box = $('#toast');
@@ -39,7 +65,7 @@ async function api(path, body) {
 
 /* ===================== მდგომარეობა ===================== */
 const S = {
-  token: localStorage.getItem('jk_token'),
+  token: store.get('jk_token'),
   me: null,
   socket: null,
   screen: null,
@@ -99,7 +125,7 @@ function renderAuth() {
 
   box.append(
     h('label', null, 'შეიყვანე შენი სახელი'),
-    h('input', { id: 'f_name', maxlength: 20, autocomplete: 'nickname', placeholder: 'მაგ. გიო', value: localStorage.getItem('jk_name') || '', onkeydown: (e) => e.key === 'Enter' && submitName() }),
+    h('input', { id: 'f_name', maxlength: 20, autocomplete: 'nickname', placeholder: 'მაგ. გიო', value: store.get('jk_name') || '', onkeydown: (e) => e.key === 'Enter' && submitName() }),
     h('div', { class: 'err' }, A.error),
     h('div', { class: 'btnrow' }, h('button', { class: 'primary', onclick: submitName }, 'თამაშის დაწყება'))
   );
@@ -114,13 +140,13 @@ async function submitName() {
     renderAuth();
     return;
   }
-  try { localStorage.setItem('jk_name', name); } catch (e) {}
+  store.set('jk_name', name);
   gotAuth(d);
 }
 
 function gotAuth(data) {
   S.token = data.token;
-  localStorage.setItem('jk_token', data.token);
+  store.set('jk_token', data.token);
   connectSocket();
 }
 
@@ -173,7 +199,7 @@ async function resendCodes() {
 
 function logout() {
   api('/api/logout', { token: S.token });
-  localStorage.removeItem('jk_token');
+  store.del('jk_token');
   S.token = null;
   S.me = null;
   S.room = null;
@@ -228,11 +254,11 @@ function mountLobby() {
   app.append(
     h('div', { class: 'lobby2' },
       h('header', { class: 'hdr' },
-        h('div', { class: 'brand' }, h('span', { class: 'star' }, '♠'), 'ჯოკერი', h('span', { class: 'brand2' }, 'ონლაინ')),
+        h('div', { class: 'brand' }, h('span', { class: 'star' }, SUIT_SYM.S), 'ჯოკერი', h('span', { class: 'brand2' }, 'ონლაინ')),
         h('div', { class: 'hdr-r' },
           h('span', { id: 'whoami', class: 'muted' }),
           h('div', { class: 'avatar', id: 'avatar' }),
-          h('button', { class: 'roundbtn', title: 'გასვლა', onclick: logout }, '⏻'))),
+          h('button', { class: 'roundbtn', title: 'გასვლა', onclick: logout }, icon('power')))),
       h('div', { class: 'pilltab' }, h('div', { class: 'pill' }, '🔑 პაროლიანი'), h('div', { class: 'underline' })),
       h('div', { class: 'cards' },
         gameCard('blue', 'შესვლა მაგიდასთან', 'შეიყვანე მეგობრისგან მიღებული კოდი', 'შესვლა', (pw) => S.socket.emit('room:join', { password: pw }), true),
@@ -257,13 +283,13 @@ function mountRoom() {
           h('div', { class: 'waitpanel', id: 'waitpanel' }),
           h('div', { class: 'gtable' },
             h('div', { id: 'tabledyn' }),
-            h('div', { class: 'scorepanel', id: 'scorepanel' }),
-            h('button', { class: 'fsbtn exitbtn', title: 'მაგიდიდან გასვლა', onclick: leaveTable }, '✕'),
-            h('button', { class: 'fsbtn', title: 'სრული ეკრანი', onclick: toggleFS }, '⛶')))),
+            h('div', { class: 'scorepanel', id: 'scorepanel', onclick: (e) => !canHover() && e.currentTarget.classList.toggle('open'), onmouseenter: (e) => canHover() && e.currentTarget.classList.add('open'), onmouseleave: (e) => canHover() && e.currentTarget.classList.remove('open') }),
+            h('button', { class: 'fsbtn exitbtn', title: 'მაგიდიდან გასვლა', onclick: leaveTable }, icon('close')),
+            h('button', { class: 'fsbtn', title: 'სრული ეკრანი', onclick: toggleFS }, icon('full'))))),
       h('aside', { class: 'side', id: 'sidepanel' },
-        h('div', { class: 'chathead' }, h('span', null, 'ჩათი'), h('button', { class: 'chatclose', title: 'დახურვა', onclick: toggleChat }, '✕')),
+        h('div', { class: 'chathead' }, h('span', null, 'ჩათი'), h('button', { class: 'chatclose', title: 'დახურვა', onclick: toggleChat }, icon('close'))),
         chatBox('roomchat', 'roomform', (t) => S.socket.emit('room:chat', t))),
-      h('button', { class: 'chatfab', id: 'chatfab', title: 'ჩათი', onclick: toggleChat }, h('span', { id: 'chatico' }, '💬'), h('span', { class: 'chatbadge', id: 'chatbadge' })))
+      h('button', { class: 'chatfab', id: 'chatfab', title: 'ჩათი', onclick: toggleChat }, h('span', { id: 'chatico' }, icon('chat')), h('span', { class: 'chatbadge', id: 'chatbadge' })))
   );
 }
 
@@ -272,7 +298,7 @@ function applyChat() {
   const sp = $('#sidepanel');
   if (sp) sp.classList.toggle('open', !!S.chatOpen);
   const ico = $('#chatico');
-  if (ico) ico.textContent = S.chatOpen ? '✕' : '💬';
+  if (ico) ico.replaceChildren(icon(S.chatOpen ? 'close' : 'chat'));
   const b = $('#chatbadge');
   if (b) {
     b.textContent = S.unread > 9 ? '9+' : S.unread;
@@ -302,6 +328,8 @@ function leaveTable() {
   renderModal();
 }
 
+const canHover = () => window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches;
+
 function toggleFS() {
   const el = document.documentElement;
   const req = el.requestFullscreen || el.webkitRequestFullscreen;
@@ -316,9 +344,11 @@ function toggleFS() {
     toast('iPhone-ზე: Safari → გაზიარება → „საწყის ეკრანზე დამატება“, მერე სრულ ეკრანზე გაიხსნება');
   }
 }
-document.addEventListener('fullscreenchange', () => {
-  if (!document.fullscreenElement) { try { screen.orientation.unlock(); } catch (e) {} }
-});
+function onFsChange() {
+  if (!document.fullscreenElement && !document.webkitFullscreenElement) { try { screen.orientation.unlock(); } catch (e) {} }
+}
+document.addEventListener('fullscreenchange', onFsChange);
+document.addEventListener('webkitfullscreenchange', onFsChange);
 
 function renderRoom() {
   applyChat();
@@ -401,7 +431,7 @@ function seatEl(R, seatIdx, pos) {
     wrap.append(ringEl(elapsed));
   }
 
-  if (S.modal && S.modal.type === 'joker' && seatIdx === R.mySeat) wrap.append(jokerPick(S.modal));
+  if (S.modal && S.modal.type === 'joker' && seatIdx === R.mySeat) { wrap.classList.add('haspick'); wrap.append(jokerPick(S.modal)); }
 
   // ხმა: მიკროფონი ფოტოსთან
   if (s.userId) {
@@ -409,17 +439,17 @@ function seatEl(R, seatIdx, pos) {
     const isMe = s.userId === S.me.id;
     let ico = null, cls = '', title = '', fn = null;
     if (isMe) {
-      if (!V.on) { ico = '🎤'; cls = 'off'; title = 'ხმის ჩართვა'; }
-      else if (V.muted) { ico = '🔇'; cls = 'muted'; title = 'მიკროფონის ჩართვა'; }
-      else { ico = '🎤'; cls = 'on'; title = 'მიკროფონის გამორთვა (დამუთვა)'; }
+      if (!V.on) { ico = 'mic'; cls = 'off'; title = 'ხმის ჩართვა'; }
+      else if (V.muted) { ico = 'micoff'; cls = 'muted'; title = 'მიკროფონის ჩართვა'; }
+      else { ico = 'mic'; cls = 'on'; title = 'მიკროფონის გამორთვა (დამუთვა)'; }
       fn = micClick;
     } else if (s.voice) {
       const lm = V.localMuted.has(s.userId);
-      if (s.voice.muted || lm) { ico = '🔇'; cls = 'muted'; } else { ico = '🔊'; cls = 'on'; }
+      if (s.voice.muted || lm) { ico = 'speakeroff'; cls = 'muted'; } else { ico = 'speaker'; cls = 'on'; }
       title = lm ? 'ამ მოთამაშის ხმის ჩართვა შენთან' : 'ამ მოთამაშის ხმის გაჩუმება შენთან';
       fn = () => toggleLocalMute(s.userId);
     }
-    if (ico) wrap.append(h('button', { class: 'mic ' + cls, title, onclick: fn }, ico));
+    if (ico) wrap.append(h('button', { class: 'mic ' + cls, title, onclick: fn }, icon(ico)));
   }
 
   if (G && inGame) {
@@ -531,8 +561,8 @@ function renderWait(R, el) {
   const linkOf = (code) => location.origin + '/?p=' + code;
   const copyRow = (label, code) =>
     h('div', { class: 'crow' }, h('div', { class: 'clabel' }, label), h('div', { class: 'cval' }, code),
-      h('button', { class: 'cbtn', title: 'კოდის კოპირება', onclick: () => copyText(code, 'კოდი დაკოპირდა') }, '⧉'),
-      h('button', { class: 'cbtn', title: 'ბმულის კოპირება', onclick: () => copyText(linkOf(code), 'ბმული დაკოპირდა') }, '🔗'));
+      h('button', { class: 'cbtn', title: 'კოდის კოპირება', onclick: () => copyText(code, 'კოდი დაკოპირდა') }, icon('copy')),
+      h('button', { class: 'cbtn', title: 'ბმულის კოპირება', onclick: () => copyText(linkOf(code), 'ბმული დაკოპირდა') }, icon('link')));
   const rows = [];
   if (R.mode === 'pairs') {
     rows.push(copyRow('თქვენი პარა', R.codes.mine));
@@ -750,11 +780,16 @@ function renderVoice() {
 }
 
 async function joinVoice() {
+  if (!window.isSecureContext) return toast('ხმა მუშაობს მხოლოდ HTTPS მისამართზე (ან localhost-ზე)');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.RTCPeerConnection) {
+    return toast(IN_APP ? 'ამ შიდა ბრაუზერში ხმა არ მუშაობს — გახსენი Chrome-ში ან Safari-ში' : 'ეს ბრაუზერი ხმოვან კავშირს არ უჭერს მხარს');
+  }
   await loadIce();
   try {
     S.voice.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
   } catch (e) {
-    toast('მიკროფონზე წვდომა ვერ მოხერხდა: ' + (e.message || e.name));
+    const why = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError') ? 'ნებართვა არ არის — დაუშვი მიკროფონი ბრაუზერის პარამეტრებში' : e && e.name === 'NotFoundError' ? 'მიკროფონი ვერ მოიძებნა' : (e && (e.message || e.name)) || '';
+    toast('მიკროფონზე წვდომა ვერ მოხერხდა: ' + why);
     return;
   }
   S.voice.on = true;
@@ -814,7 +849,7 @@ function createPeer(id, initiator) {
   const retry = () => {
     if (!initiator || retries >= 3 || !V.peers.has(id)) return;
     retries++;
-    pc.restartIce();
+    if (pc.restartIce) pc.restartIce();
   };
   pc.oniceconnectionstatechange = () => {
     if (pc.iceConnectionState === 'failed') retry();
@@ -866,7 +901,7 @@ function connectSocket() {
 
   socket.on('connect_error', (err) => {
     if (err && err.message === 'auth') {
-      localStorage.removeItem('jk_token');
+      store.del('jk_token');
       S.token = null;
       S.me = null;
       socket.disconnect();
@@ -904,6 +939,21 @@ function connectSocket() {
   socket.on('voice:left', ({ userId }) => closePeer(userId));
   socket.on('disconnect', () => { for (const id of [...S.voice.peers.keys()]) closePeer(id); });
 }
+
+/* ===================== შიდა ბრაუზერი (Messenger, Viber, Instagram...) ===================== */
+const IN_APP = /FBAN|FBAV|FB_IAB|FBIOS|Instagram|Messenger|Viber|Line\/|MicroMessenger|Snapchat|TikTok|; wv\)/i.test(navigator.userAgent);
+function inAppBanner() {
+  if (!IN_APP || store.get('jk_inapp_ok')) return;
+  const isAndroid = /Android/i.test(navigator.userAgent);
+  const bar = h('div', { class: 'inapp' },
+    h('div', null, 'ბმული გახსნილია აპლიკაციის შიდა ბრაუზერში — ხმა და სრული ეკრანი შეიძლება არ იმუშაოს. გახსენი Chrome-ში ან Safari-ში.'),
+    h('div', { class: 'inapp-b' },
+      isAndroid ? h('a', { class: 'primary', href: 'intent://' + location.host + location.pathname + location.search + '#Intent;scheme=' + location.protocol.replace(':', '') + ';package=com.android.chrome;end' }, 'Chrome-ში გახსნა') : null,
+      h('button', { onclick: () => copyText(location.href, 'ბმული დაკოპირდა — ჩასვი ბრაუზერში') }, 'ბმულის კოპირება'),
+      h('button', { onclick: () => { store.set('jk_inapp_ok', '1'); bar.remove(); } }, 'დახურვა')));
+  document.body.append(bar);
+}
+inAppBanner();
 
 /* ===================== გაშვება ===================== */
 if (S.token) connectSocket();
