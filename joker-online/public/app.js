@@ -29,6 +29,12 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
   del(k) { try { localStorage.removeItem(k); } catch (e) {} },
 };
+/* sessionStorage: მხოლოდ ამ ტაბისთვის — გვერდის განახლებას უძლებს, ტაბის დახურვისას იშლება */
+const tabStore = {
+  get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} },
+  del(k) { try { sessionStorage.removeItem(k); } catch (e) {} },
+};
 
 /* SVG ხატულები: emoji ყველა სისტემაზე სხვანაირად ჩანს, ზოგი (⏻ ⛶ ⧉) Windows-ზე საერთოდ ცარიელი კვადრატია */
 const ICONS = {
@@ -901,8 +907,9 @@ async function onVoiceSignal({ from, data }) {
 /* ===================== Socket ===================== */
 function connectSocket() {
   if (S.socket) S.socket.disconnect();
-  // fresh: ახალი გვერდის გახსნისას ძველ მაგიდაში ავტომატურად აღარ ვბრუნდებით; ქსელის წუთიერი წყვეტისას (ავტო-რეკონექტი) კი ვრჩებით
-  const socket = io(SERVER || undefined, { auth: (cb) => cb({ token: S.token, fresh: !S.everConnected }) });
+  // fresh: ახალ ტაბში ძველ მაგიდაში ავტომატურად აღარ ვბრუნდებით; ქსელის წყვეტისას (ავტო-რეკონექტი)
+  // და ამავე ტაბის განახლებისას (F5) კი მაგიდასთან ვრჩებით
+  const socket = io(SERVER || undefined, { auth: (cb) => cb({ token: S.token, fresh: !S.everConnected && !tabStore.get('jk_room') }) });
   // კავშირი გაწყდა (მაგ. სერვერი გადაიტვირთა): ჩვენივე ეკრანი Render-ის ნაცვლად
   socket.on('disconnect', (reason) => {
     if (reason === 'io client disconnect' || reason === 'io server disconnect') return;
@@ -942,6 +949,7 @@ function connectSocket() {
   socket.on('room', (r) => {
     const wasIn = !!S.room;
     S.room = r;
+    if (r) tabStore.set('jk_room', '1'); else tabStore.del('jk_room');
     S.timerRecv = Date.now();
     if (!r) { leaveVoiceLocal(); S.roomChat = []; S.modal = null; S.chatOpen = false; S.unread = 0; }
     if (r && !wasIn) S.modal = null;
