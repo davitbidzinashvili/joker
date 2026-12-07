@@ -719,3 +719,18 @@ body { font-weight: 400; }
 .inapp-b { display: flex; gap: 8px; flex-wrap: wrap; }
 .inapp-b a, .inapp-b button { padding: 6px 12px; border-radius: 8px; font-size: 13px; }
 .inapp-b a { background: var(--accent); color: #fff; text-decoration: none; }
+
+/* ================= სერვერის გაღვიძების ეკრანი ================= */
+#wake { display: none; position: fixed; inset: 0; z-index: 250; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 24px; background: radial-gradient(circle at 50% 35%, #10308f 0%, #041246 55%, #020a28 100%); }
+#wake.on { display: flex; }
+.wcards { position: relative; width: 160px; height: 120px; margin-bottom: 6px; }
+.wcards img { position: absolute; left: 50%; bottom: 0; width: 66px; margin-left: -33px; border-radius: 6px; box-shadow: 0 8px 18px #000a; transform-origin: 50% 130%; animation: wfan 2s ease-in-out infinite; }
+.wcards img:nth-child(1) { --r: -24deg; }
+.wcards img:nth-child(2) { --r: 0deg; animation-delay: .12s; }
+.wcards img:nth-child(3) { --r: 24deg; animation-delay: .24s; }
+@keyframes wfan { 0%, 100% { transform: rotate(0deg); } 40%, 65% { transform: rotate(var(--r)) translateY(-8px); } }
+.wtitle { font-size: 22px; font-weight: 500; }
+.wsub { color: var(--muted); font-size: 14px; max-width: 340px; line-height: 1.45; }
+.wbar { width: 220px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .1); overflow: hidden; margin-top: 4px; }
+.wbar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #2aa0ff, #ffd54f); transition: width .6s ease; }
+@media (prefers-reduced-motion: reduce) { .wcards img { animation: none; transform: rotate(var(--r)); } }

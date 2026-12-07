@@ -84,6 +84,30 @@ const genCode = () => String(crypto.randomInt(0, 1000000)).padStart(6, '0');
 
 /* ===================== HTTP / API ===================== */
 const app = express();
+
+/* სხვა საიტიდან (Netlify) შემოსვლის ნებართვა. ავტორიზაცია ტოკენით ხდება და არა cookie-ით,
+   ამიტომ ეს უსაფრთხოა. დამატებითი მისამართები: CLIENT_ORIGINS=https://a.com,https://b.com */
+const EXTRA_ORIGINS = (process.env.CLIENT_ORIGINS || '').split(',').map((x) => x.trim().replace(/\/$/, '')).filter(Boolean);
+function originAllowed(origin) {
+  if (!origin) return true;
+  if (EXTRA_ORIGINS.includes(origin)) return true;
+  return /^https:\/\/[a-z0-9-]+\.netlify\.app$/i.test(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+}
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin && originAllowed(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('Access-Control-Max-Age', '86400');
+  }
+  if (req.method === 'OPTIONS') return res.sendStatus(204);
+  next();
+});
+/* ჩატვირთვის ეკრანი ამით ამოწმებს, გაიღვიძა თუ არა სერვერმა */
+app.get('/api/health', (_req, res) => res.json({ ok: true }));
+
 app.use(express.json({ limit: '10kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -250,7 +274,7 @@ app.post('/api/logout', (req, res) => {
 
 /* ===================== Socket.IO ===================== */
 const server = http.createServer(app);
-const io = new Server(server, { maxHttpBufferSize: 1e5 });
+const io = new Server(server, { maxHttpBufferSize: 1e5, cors: { origin: (origin, cb) => cb(null, originAllowed(origin)) } });
 
 const rooms = new Map(); // code -> room
 const userRoom = new Map(); // userId -> code

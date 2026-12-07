@@ -56,8 +56,15 @@ function toast(text) {
   setTimeout(() => d.remove(), 3500);
 }
 
+/* სერვერის მისამართი: Netlify-ზე — Render, თავად Render-ზე ან localhost-ზე — იგივე საიტი */
+const SERVER = (() => {
+  const u = String(window.JOKER_SERVER_URL || '').trim().replace(/\/+$/, '');
+  if (!u || u.includes('REPLACE-ME') || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return '';
+  try { return new URL(u).origin === location.origin ? '' : u; } catch (e) { return ''; }
+})();
+
 async function api(path, body) {
-  const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const r = await fetch(SERVER + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const data = await r.json().catch(() => ({}));
   if (!r.ok && !data.error) data.error = 'შეცდომა (' + r.status + ')';
   return data;
@@ -767,7 +774,7 @@ S.voice = { on: false, muted: false, stream: null, peers: new Map(), localMuted:
 let ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }], iceCandidatePoolSize: 4 };
 async function loadIce() {
   try {
-    const r = await fetch('/api/ice');
+    const r = await fetch(SERVER + '/api/ice');
     const d = await r.json();
     if (d && Array.isArray(d.iceServers)) ICE = { iceServers: d.iceServers, iceCandidatePoolSize: 4 };
   } catch (e) {}
@@ -895,7 +902,14 @@ async function onVoiceSignal({ from, data }) {
 function connectSocket() {
   if (S.socket) S.socket.disconnect();
   // fresh: ახალი გვერდის გახსნისას ძველ მაგიდაში ავტომატურად აღარ ვბრუნდებით; ქსელის წუთიერი წყვეტისას (ავტო-რეკონექტი) კი ვრჩებით
-  const socket = io({ auth: (cb) => cb({ token: S.token, fresh: !S.everConnected }) });
+  const socket = io(SERVER || undefined, { auth: (cb) => cb({ token: S.token, fresh: !S.everConnected }) });
+  // კავშირი გაწყდა (მაგ. სერვერი გადაიტვირთა): ჩვენივე ეკრანი Render-ის ნაცვლად
+  socket.on('disconnect', (reason) => {
+    if (reason === 'io client disconnect' || reason === 'io server disconnect') return;
+    clearTimeout(S.wakeTimer);
+    S.wakeTimer = setTimeout(() => showWake('reconnect'), 1500);
+  });
+  socket.on('connect', () => { clearTimeout(S.wakeTimer); showWake(false); });
   socket.on('connect', () => { S.everConnected = true; });
   S.socket = socket;
 
@@ -955,6 +969,43 @@ function inAppBanner() {
 }
 inAppBanner();
 
+/* ===================== სერვერის გაღვიძება ===================== */
+/* Render-ის უფასო სერვერს 15 წუთის უმოქმედობის შემდეგ სძინავს. სანამ იღვიძებს, ვაჩვენებთ საკუთარ ეკრანს */
+function showWake(mode, elapsed = 0) {
+  const w = $('#wake');
+  if (!w) return;
+  w.classList.toggle('on', !!mode);
+  if (!mode) return;
+  const slow = elapsed > 90000;
+  $('#waketitle').textContent = mode === 'reconnect' ? 'კავშირი აღდგება…' : 'მაგიდას ვამზადებთ…';
+  $('#wakesub').textContent = mode === 'reconnect' ? 'ცოტა ხანი მოიცადე, თამაში თავისით გაგრძელდება.'
+    : slow ? 'ჩვეულებრივზე დიდხანს გრძელდება… შეამოწმე ინტერნეტი, ჩვენ ისევ ვცდილობთ.'
+    : 'სერვერი იღვიძებს. პირველ ჩართვას შეიძლება 30–60 წამი დასჭირდეს.';
+  $('#wakebar').style.width = mode === 'reconnect' ? '100%' : Math.min(95, 5 + (elapsed / 50000) * 90) + '%';
+}
+
+async function waitForServer() {
+  const t0 = Date.now();
+  const showT = setTimeout(() => showWake('boot', Date.now() - t0), 700);
+  for (;;) {
+    try {
+      const ctl = window.AbortController ? new AbortController() : null;
+      const to = ctl && setTimeout(() => ctl.abort(), 10000);
+      const r = await fetch(SERVER + '/api/health', { cache: 'no-store', signal: ctl ? ctl.signal : undefined });
+      clearTimeout(to);
+      const d = r.ok ? await r.json().catch(() => null) : null;
+      if (d && d.ok) break;
+    } catch (e) {}
+    if (Date.now() - t0 > 700) showWake('boot', Date.now() - t0);
+    await new Promise((res) => setTimeout(res, 2500));
+  }
+  clearTimeout(showT);
+  showWake(false);
+}
+
 /* ===================== გაშვება ===================== */
-if (S.token) connectSocket();
-refresh();
+(async () => {
+  await waitForServer();
+  if (S.token) connectSocket();
+  refresh();
+})();

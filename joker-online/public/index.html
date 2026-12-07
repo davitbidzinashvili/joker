@@ -22,7 +22,14 @@
     <div class="rotsub">თამაში მუშაობს ჰორიზონტალურ ეკრანზე</div>
     <button class="rotfs" onclick="toggleFS()">სრული ეკრანი და ავტომატური ბრუნვა</button>
   </div>
-  <script src="/socket.io/socket.io.js"></script>
+  <div id="wake">
+    <div class="wcards"><img src="cards/back.png?v=2" alt=""><img src="cards/J1.png?v=2" alt=""><img src="cards/H14.png?v=2" alt=""></div>
+    <div class="wtitle" id="waketitle">მაგიდას ვამზადებთ…</div>
+    <div class="wsub" id="wakesub">სერვერი იღვიძებს. პირველ ჩართვას შეიძლება 30–60 წამი დასჭირდეს.</div>
+    <div class="wbar"><i id="wakebar"></i></div>
+  </div>
+  <script src="vendor/socket.io.min.js"></script>
+  <script src="config.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

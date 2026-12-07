@@ -1,0 +1,14 @@
+# Netlify: publishes only the game UI. The server keeps running on Render.
+[build]
+  publish = "joker-online/public"
+  command = "echo static UI only"
+
+[[headers]]
+  for = "/*.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/*.css"
+  [headers.values]
+    Cache-Control = "no-cache"
