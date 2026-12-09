@@ -105,6 +105,7 @@ function setScreen(name) {
 function syncBody() {
   document.body.classList.toggle('inroom', S.screen === 'room');
   document.body.classList.toggle('ingame', !!(S.me && S.room && S.room.game && S.room.game.phase !== 'gameOver'));
+  applyFakeLand();
 }
 
 function refresh() {
@@ -976,6 +977,57 @@ function inAppBanner() {
   document.body.append(bar);
 }
 inAppBanner();
+
+/* ===================== ეკრანის „ხელოვნური“ ჰორიზონტალური რეჟიმი ===================== */
+/* Messenger-ის / Instagram-ის შიდა ბრაუზერი iPhone-ზე ვერტიკალურადაა ჩაკეტილი და არ ბრუნავს,
+   iPhone-ზე კი საიტს ბრუნვის იძულება არ შეუძლია. ასეთ დროს თამაშს თავად ვაბრუნებთ 90°-ით:
+   მოთამაშე ტელეფონს გვერდულად იჭერს და ჩვეულებრივ ჰორიზონტალურ მაგიდას ხედავს. */
+let fakeCssBuilt = false;
+function buildFakeLandscapeCss() {
+  if (fakeCssBuilt) return;
+  fakeCssBuilt = true;
+  // ჰორიზონტალური ეკრანის CSS წესების ასლი body.fakeland-ისთვის; vh/vw ერთმანეთს ენაცვლება
+  const units = (txt) => txt
+    .replace(/(-?\d*\.?\d+)d?vh\b/g, (m, n) => 'calc(' + n + ' * var(--fh) / 100)')
+    .replace(/(-?\d*\.?\d+)d?vw\b/g, (m, n) => 'calc(' + n + ' * var(--fw) / 100)');
+  const prefix = (sel) => sel.split(',').map((x) => {
+    x = x.trim();
+    return /^body\b/.test(x) ? x.replace(/^body/, 'body.fakeland') : 'body.fakeland ' + x;
+  }).join(', ');
+  const out = [];
+  for (const sheet of document.styleSheets) {
+    let rules;
+    try { rules = sheet.cssRules; } catch (e) { continue; }
+    for (const r of rules) {
+      if (!r.media || !/orientation:\s*landscape/.test(r.media.mediaText)) continue;
+      for (const s of r.cssRules) if (s.selectorText) out.push(prefix(s.selectorText) + ' { ' + units(s.style.cssText) + ' }');
+    }
+  }
+  const el = document.createElement('style');
+  el.id = 'fakeland-css';
+  el.textContent = out.join('\n');
+  document.head.append(el);
+}
+
+function applyFakeLand() {
+  const portrait = window.innerHeight > window.innerWidth;
+  const want = portrait && document.body.classList.contains('ingame') && (IN_APP || !!S.fakeLand);
+  if (want) {
+    buildFakeLandscapeCss();
+    const st = document.documentElement.style;
+    st.setProperty('--fw', window.innerHeight + 'px');
+    st.setProperty('--fh', window.innerWidth + 'px');
+  }
+  document.body.classList.toggle('fakeland', want);
+}
+window.addEventListener('resize', applyFakeLand);
+window.addEventListener('orientationchange', () => setTimeout(applyFakeLand, 300));
+
+/* „ვერ ვაბრუნებ“ ღილაკი ბრუნვის ეკრანზე (მაგ. iPhone-ზე ჩართულია ბრუნვის ბლოკი) */
+function forceFakeLand() {
+  S.fakeLand = true;
+  applyFakeLand();
+}
 
 /* ===================== სერვერის გაღვიძება ===================== */
 /* Render-ის უფასო სერვერს 15 წუთის უმოქმედობის შემდეგ სძინავს. სანამ იღვიძებს, ვაჩვენებთ საკუთარ ეკრანს */

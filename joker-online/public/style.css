@@ -734,3 +734,9 @@ body { font-weight: 400; }
 .wbar { width: 220px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .1); overflow: hidden; margin-top: 4px; }
 .wbar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #2aa0ff, #ffd54f); transition: width .6s ease; }
 @media (prefers-reduced-motion: reduce) { .wcards img { animation: none; transform: rotate(var(--r)); } }
+
+/* ================= ხელოვნური ჰორიზონტალური რეჟიმი (Messenger / Instagram iPhone-ზე) ================= */
+/* ეკრანი ვერტიკალურია, თამაში კი 90°-ით შემობრუნებული: მოთამაშე ტელეფონს მარცხნივ ატრიალებს */
+body.fakeland { position: fixed; left: 0; top: 0; width: var(--fw); height: var(--fh); overflow: hidden; transform-origin: 0 0; transform: translateX(var(--fh)) rotate(90deg); }
+body.fakeland #rotate { display: none !important; }
+.rotforce { margin-top: 4px; padding: 10px 16px; border-radius: 12px; background: transparent; border: 1px solid rgba(255, 255, 255, .35); font-size: 14px; }
