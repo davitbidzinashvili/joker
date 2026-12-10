@@ -740,3 +740,37 @@ body { font-weight: 400; }
 body.fakeland { position: fixed; left: 0; top: 0; width: var(--fw); height: var(--fh); overflow: hidden; transform-origin: 0 0; transform: translateX(var(--fh)) rotate(90deg); }
 body.fakeland #rotate { display: none !important; }
 .rotforce { margin-top: 4px; padding: 10px 16px; border-radius: 12px; background: transparent; border: 1px solid rgba(255, 255, 255, .35); font-size: 14px; }
+
+/* ================= აპის დაყენება ================= */
+.installbtn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border-radius: 999px; background: rgba(79, 195, 247, .12); border: 1px solid rgba(79, 195, 247, .55); color: #8fd8ff; font-size: 14px; padding: 8px 16px; }
+.installbtn:hover:not(:disabled) { background: rgba(79, 195, 247, .22); border-color: #4fc3f7; }
+.installbtn:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(79, 195, 247, .5); }
+.installbtn .ico { width: 18px; height: 18px; }
+.installbtn.wide { width: 100%; margin-top: 10px; }
+@media (max-width: 640px) { .installbtn.hdrinstall span { display: none; } .installbtn.hdrinstall { width: 44px; padding: 0; } }
+
+.isheet { position: fixed; inset: 0; z-index: 260; background: rgba(0, 0, 0, .6); display: flex; align-items: flex-end; justify-content: center; padding: 12px; animation: ifade .2s ease; }
+@media (min-width: 641px) { .isheet { align-items: center; } }
+.ibox { position: relative; width: 100%; max-width: 420px; max-height: calc(100vh - 24px); overflow: auto; background: #0a1747; border: 1px solid var(--line); border-radius: 20px; padding: 24px 20px 20px; text-align: center; box-shadow: 0 20px 50px #000c; animation: iup .25s cubic-bezier(.2, .7, .2, 1); }
+.ibox h2 { margin: 10px 0 4px; font-size: 20px; }
+.iicon { border-radius: 16px; box-shadow: 0 6px 16px #0008; }
+.isub { color: var(--muted); font-size: 14px; margin: 0 0 14px; }
+.iclose { position: absolute; top: 10px; right: 10px; width: 40px; height: 40px; padding: 0; display: grid; place-items: center; border-radius: 50%; background: transparent; border: 0; }
+.iclose .ico { width: 20px; height: 20px; }
+.isteps { list-style: none; margin: 0; padding: 0; text-align: left; display: grid; gap: 10px; }
+.isteps li { display: flex; gap: 12px; align-items: flex-start; background: rgba(255, 255, 255, .05); border-radius: 12px; padding: 12px; line-height: 1.5; font-size: 15px; }
+.inum { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: #1e88e5; font-weight: 500; font-size: 14px; }
+.iui { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 8px; background: rgba(255, 255, 255, .1); font-weight: 500; white-space: nowrap; vertical-align: middle; }
+.iui .ico { width: 16px; height: 16px; }
+.inote { color: var(--muted); font-size: 13px; margin: 4px 0 0; text-align: left; }
+.ibtnlink { display: inline-block; margin-top: 6px; padding: 8px 14px; border-radius: 10px; background: #1e88e5; color: #fff; text-decoration: none; }
+@keyframes ifade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes iup { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .isheet, .ibox { animation: none; } }
+@media (max-width: 640px) {
+  .hdr-r { gap: 8px; }
+  .avatar, .roundbtn, .installbtn.hdrinstall { width: 40px; height: 40px; min-height: 40px; }
+  .avatar { font-size: 18px; }
+  .roundbtn { font-size: 17px; }
+}
+@media (max-width: 380px) { .brand .brand2 { display: none; } }

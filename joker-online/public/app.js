@@ -48,6 +48,11 @@ const ICONS = {
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  share: '<path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/>',
+  plusbox: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/>',
+  dots: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
+  vdots: '<circle cx="12" cy="5" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="12" cy="19" r="1.3"/>',
 };
 function icon(name) {
   const t = document.createElement('template');
@@ -141,7 +146,8 @@ function renderAuth() {
     h('label', null, 'შეიყვანე შენი სახელი'),
     h('input', { id: 'f_name', maxlength: 20, autocomplete: 'nickname', placeholder: 'მაგ. გიო', value: store.get('jk_name') || '', onkeydown: (e) => e.key === 'Enter' && submitName() }),
     h('div', { class: 'err' }, A.error),
-    h('div', { class: 'btnrow' }, h('button', { class: 'primary', onclick: submitName }, 'თამაშის დაწყება'))
+    h('div', { class: 'btnrow' }, h('button', { class: 'primary', onclick: submitName }, 'თამაშის დაწყება')),
+    installBtn('wide')
   );
   setTimeout(() => { const f = $('#f_name'); if (f) f.focus(); }, 0);
 }
@@ -270,6 +276,7 @@ function mountLobby() {
       h('header', { class: 'hdr' },
         h('div', { class: 'brand' }, h('span', { class: 'star' }, SUIT_SYM.S), 'ჯოკერი', h('span', { class: 'brand2' }, 'ონლაინ')),
         h('div', { class: 'hdr-r' },
+          installBtn('hdrinstall'),
           h('span', { id: 'whoami', class: 'muted' }),
           h('div', { class: 'avatar', id: 'avatar' }),
           h('button', { class: 'roundbtn', title: 'გასვლა', onclick: logout }, icon('power')))),
@@ -1061,6 +1068,93 @@ async function waitForServer() {
   }
   clearTimeout(showT);
   showWake(false);
+}
+
+/* ===================== აპის დაყენება (Android და iPhone) ===================== */
+/* Android/კომპიუტერის Chrome: სისტემის ფანჯარა „დაყენება“. iPhone: ბრაუზერი ამას თავად არ აკეთებს,
+   ამიტომ ვაჩვენებთ ნაბიჯებს: გაზიარება → საწყის ეკრანზე დამატება. */
+let installEvt = null;
+const IS_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const IS_ANDROID = /Android/i.test(navigator.userAgent);
+function isInstalled() {
+  const mm = (q) => window.matchMedia && window.matchMedia(q).matches;
+  return navigator.standalone === true || mm('(display-mode: standalone)') || mm('(display-mode: fullscreen)');
+}
+function installBtn(cls) {
+  if (isInstalled()) return null;
+  return h('button', { class: 'installbtn ' + (cls || ''), title: 'აპის დაყენება ტელეფონზე', 'aria-label': 'აპის დაყენება', onclick: installApp },
+    icon('download'), h('span', null, 'აპის დაყენება'));
+}
+function hideInstallButtons() { if (isInstalled()) document.querySelectorAll('.installbtn').forEach((b) => b.remove()); }
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; });
+window.addEventListener('appinstalled', () => {
+  installEvt = null;
+  closeInstallHelp();
+  toast('აპი დაყენდა! იპოვე „prasiaanibet“ ტელეფონის ეკრანზე');
+  setTimeout(hideInstallButtons, 500);
+});
+
+async function installApp() {
+  if (installEvt) {
+    const ev = installEvt;
+    installEvt = null; // ერთხელ გამოიყენება
+    try { await ev.prompt(); await ev.userChoice; } catch (e) { showInstallHelp(); }
+    return;
+  }
+  showInstallHelp();
+}
+
+function closeInstallHelp() { const s = $('#isheet'); if (s) s.remove(); }
+function showInstallHelp() {
+  closeInstallHelp();
+  const step = (n, ...txt) => h('li', null, h('span', { class: 'inum' }, n), h('div', null, ...txt));
+  const ui = (ic, label) => h('b', { class: 'iui' }, ic ? icon(ic) : null, label);
+  let title = 'დააყენე „prasiaanibet“';
+  let steps;
+  const iosOther = /CriOS|FxiOS|EdgiOS/i.test(navigator.userAgent);
+  if (IS_IOS && IN_APP) {
+    steps = [
+      step(1, 'დააჭირე ', ui('dots', ''), ' ღილაკს (ზედა მარჯვენა კუთხეში) და აირჩიე ', ui(null, '„Safari-ში გახსნა“'), '.'),
+      step(2, 'Safari-ში ისევ დააჭირე ', ui('download', 'აპის დაყენება'), ' და მიჰყევი ნაბიჯებს.'),
+    ];
+  } else if (IS_IOS) {
+    steps = [
+      step(1, 'დააჭირე ', ui('share', 'გაზიარება'), iosOther ? ' ღილაკს (მისამართის ზოლთან).' : ' ღილაკს (Safari-ში ქვემოთ, iPad-ზე ზემოთ).'),
+      step(2, 'ჩამოსქროლე და აირჩიე ', ui('plusbox', '„Add to Home Screen“'), ' (საწყის ეკრანზე დამატება).'),
+      step(3, 'დააჭირე ', ui(null, '„Add“'), ' (დამატება) — ეკრანზე გამოჩნდება „prasiaanibet“.'),
+    ];
+    if (iosOther) steps.push(h('p', { class: 'inote' }, 'თუ ეს პუნქტი არ ჩანს, გახსენი საიტი Safari-ში.'));
+  } else if (IS_ANDROID && IN_APP) {
+    steps = [
+      step(1, 'გახსენი საიტი Chrome-ში: ',
+        h('a', { class: 'ibtnlink', href: 'intent://' + location.host + location.pathname + '#Intent;scheme=' + location.protocol.replace(':', '') + ';package=com.android.chrome;end' }, 'Chrome-ში გახსნა')),
+      step(2, 'Chrome-ში ისევ დააჭირე ', ui('download', 'აპის დაყენება'), '.'),
+    ];
+  } else if (IS_ANDROID) {
+    steps = [
+      step(1, 'დააჭირე Chrome-ის მენიუს ', ui('vdots', ''), ' (ზედა მარჯვენა კუთხეში).'),
+      step(2, 'აირჩიე ', ui(null, '„აპის დაყენება“'), ' ან ', ui(null, '„მთავარ ეკრანზე დამატება“'), '.'),
+      step(3, 'დაადასტურე — ეკრანზე გამოჩნდება „prasiaanibet“.'),
+    ];
+  } else {
+    title = 'დააყენე „prasiaanibet“ კომპიუტერზე';
+    steps = [
+      step(1, 'მისამართის ზოლის მარჯვენა მხარეს დააჭირე დაყენების ხატულას ', ui('download', ''), ', ან ბრაუზერის მენიუში აირჩიე ', ui(null, '„აპის დაყენება“'), '.'),
+      step(2, 'ტელეფონზე დასაყენებლად გახსენი ეს საიტი ტელეფონიდან.'),
+    ];
+  }
+  const sheet = h('div', { class: 'isheet', id: 'isheet', onclick: (e) => { if (e.target.id === 'isheet') closeInstallHelp(); } },
+    h('div', { class: 'ibox', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+      h('button', { class: 'iclose', 'aria-label': 'დახურვა', onclick: closeInstallHelp }, icon('close')),
+      h('img', { class: 'iicon', src: 'icon-192.png', alt: '', width: 64, height: 64 }),
+      h('h2', null, title),
+      h('p', { class: 'isub' }, 'თამაში გაიხსნება სრულ ეკრანზე, როგორც ჩვეულებრივი აპი. უფასოა.'),
+      h('ol', { class: 'isteps' }, steps)));
+  document.body.append(sheet);
+}
+
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
 /* ===================== გაშვება ===================== */
