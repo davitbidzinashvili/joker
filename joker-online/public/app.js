@@ -1076,9 +1076,16 @@ async function waitForServer() {
 let installEvt = null;
 const IS_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const IS_ANDROID = /Android/i.test(navigator.userAgent);
+const APK_URL = 'prasiaanibet.apk';
+/* Android აპის (APK) შიგნით ვართ? აპი საიტს ?app=android-ით ხსნის. */
+if (/[?&]app=android(&|$)/.test(location.search) || document.referrer.indexOf('android-app://io.github.prasiaanibet.app') === 0) tabStore.set('jk_android_app', '1');
 function isInstalled() {
   const mm = (q) => window.matchMedia && window.matchMedia(q).matches;
-  return navigator.standalone === true || mm('(display-mode: standalone)') || mm('(display-mode: fullscreen)');
+  return !!tabStore.get('jk_android_app') || navigator.standalone === true || mm('(display-mode: standalone)') || mm('(display-mode: fullscreen)');
+}
+function downloadApk() {
+  const a = h('a', { href: APK_URL, download: 'prasiaanibet.apk', style: 'display:none' });
+  document.body.append(a); a.click(); a.remove();
 }
 function installBtn(cls) {
   if (isInstalled()) return null;
@@ -1095,6 +1102,8 @@ window.addEventListener('appinstalled', () => {
 });
 
 async function installApp() {
+  /* Android: Chrome-ის „დაყენება“ Xiaomi/POCO-ზე იბლოკება, ამიტომ ვაძლევთ ნამდვილ აპს (APK). */
+  if (IS_ANDROID && !IN_APP) { downloadApk(); showInstallHelp(); return; }
   if (installEvt) {
     const ev = installEvt;
     installEvt = null; // ერთხელ გამოიყენება
@@ -1131,10 +1140,13 @@ function showInstallHelp() {
       step(2, 'Chrome-ში ისევ დააჭირე ', ui('download', 'აპის დაყენება'), '.'),
     ];
   } else if (IS_ANDROID) {
+    title = 'prasiaanibet — Android აპი';
     steps = [
-      step(1, 'დააჭირე Chrome-ის მენიუს ', ui('vdots', ''), ' (ზედა მარჯვენა კუთხეში).'),
-      step(2, 'აირჩიე ', ui(null, '„აპის დაყენება“'), ' ან ', ui(null, '„მთავარ ეკრანზე დამატება“'), '.'),
-      step(3, 'დაადასტურე — ეკრანზე გამოჩნდება „prasiaanibet“.'),
+      step(1, 'აპი იტვირთება (1 MB). როცა ჩამოიტვირთება, დააჭირე ', ui(null, '„გახსნა“'), ' (Open) შეტყობინებაში ან ჩამოტვირთვებში. ',
+        h('a', { class: 'ibtnlink', href: APK_URL, download: 'prasiaanibet.apk' }, 'თავიდან ჩამოტვირთვა')),
+      step(2, 'თუ ტელეფონი იკითხავს „ამ წყაროდან დაყენების ნებართვას“, დააჭირე ', ui(null, '„პარამეტრები“'), ', ჩართე ', ui(null, '„ნებართვა“'), ' და დაბრუნდი უკან. ეს მხოლოდ ერთხელ ხდება.'),
+      step(3, 'დააჭირე ', ui(null, '„დაყენება“'), ' (Install), შემდეგ ', ui(null, '„გახსნა“'), ' — ეკრანზე გამოჩნდება „prasiaanibet“.'),
+      h('p', { class: 'inote' }, 'თუ Play Protect გაგაფრთხილებს, დააჭირე „დეტალები“ → „მაინც დაყენება“. აპი უფასოა და თავისით ახლდება საიტთან ერთად.'),
     ];
   } else {
     title = 'დააყენე „prasiaanibet“ კომპიუტერზე';

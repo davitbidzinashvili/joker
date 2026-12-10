@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.github.prasiaanibet.app",
+      "sha256_cert_fingerprints": ["C1:06:1D:31:B9:6D:6F:1C:78:C2:9A:69:AB:77:85:C0:C4:BF:C4:46:0E:7A:6E:71:1D:E2:4A:70:C2:23:47:51"]
+    }
+  }
+]
