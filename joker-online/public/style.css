@@ -582,15 +582,13 @@ html { touch-action: manipulation; }
   .fsbtn:not(.exitbtn) { display: none; }
   .exitbtn { right: 8px; }
 
-  /* ქულების ცხრილი: ჩვეულებრივ მხოლოდ მიმდინარე დარიგება, შეხებით იშლება */
+  /* ქულების ცხრილი: ჩანს მთელი მიმდინარე ნაწილი, შეხებით იშლება ოთხივე */
   .scorepanel { top: 8px; left: 8px; width: auto; max-width: 300px; max-height: calc(100% - 16px); padding: 3px 5px; font-size: 11px; border-radius: 8px; }
   .sp2row { grid-template-columns: 16px repeat(4, minmax(44px, 1fr)); min-height: 17px; }
   .sp2head, .sp2name { font-size: 10.5px; }
   .sp2name { max-width: 56px; padding: 0 1px; }
   .sp2cell { padding: 0 1px; gap: 1px; }
   .sp2t { font-size: 11px; }
-  .sp2pulka .sp2row:not(.cur):not(.sp2tot) { display: none; }
-  .scorepanel.open .sp2pulka .sp2row { display: grid; }
 }
 
 /* ---- შესწორებები: მსუბუქი შრიფტი და ჩათის პანელი ---- */
@@ -774,3 +772,59 @@ body.fakeland #rotate { display: none !important; }
   .roundbtn { font-size: 17px; }
 }
 @media (max-width: 380px) { .brand .brand2 { display: none; } }
+
+/* ================= წყვილების საერთო ჯამი ================= */
+.sp2tot .sp2cell.team { grid-column: span 2; }
+.scorepanel.pairs .sp2row > :nth-child(4) { border-left: 1px solid rgba(255, 255, 255, .35); }
+.scorepanel.pairs .sp2tot > :nth-child(3) { border-left: 1px solid rgba(255, 255, 255, .35); }
+.sp2row.cur { background: rgba(79, 195, 247, .14); border-radius: 4px; }
+
+/* ================= ბოლო ოთხი ბარათი ================= */
+.lastbtn { position: absolute; right: 24px; bottom: 20px; z-index: 8; display: flex; align-items: center; height: 52px; padding: 5px 9px; border-radius: 12px; background: rgba(3, 12, 42, .85); border: 1px solid rgba(255, 255, 255, .25); }
+.lastbtn:hover:not(:disabled) { border-color: #ffd54f; }
+.lastbtn:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(79, 195, 247, .6); }
+.lastbtn img { width: 27px; height: auto; border-radius: 3px; display: block; pointer-events: none; }
+.lastbtn img + img { margin-left: -14px; }
+.lastbox { position: absolute; right: 24px; bottom: 80px; z-index: 40; padding: 8px 12px 10px; border-radius: 14px; background: rgba(3, 12, 42, .97); border: 1px solid rgba(255, 255, 255, .25); box-shadow: 0 12px 30px #000a; cursor: pointer; }
+.lasthead { text-align: center; font-size: 13px; color: #ffd54f; margin-bottom: 6px; }
+.lastrow { display: flex; gap: 8px; }
+.lastcard { width: 70px; text-align: center; }
+.lastcard .card.img { width: 70px; }
+.lastcard span { display: block; margin-top: 4px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lastcard.win .card { box-shadow: 0 0 0 3px #ffd54f; }
+.lastcard.win span { color: #ffd54f; }
+@media (max-width: 960px), (orientation: landscape) and (max-height: 520px) {
+  .lastbtn { right: 72px; bottom: 12px; height: 48px; }
+  .lastbox { right: 72px; bottom: 66px; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .lastbtn { padding: 4px 7px; }
+  .lastbtn img { width: 24px; }
+  .lastbox { padding: 5px 8px 7px; }
+  .lasthead { font-size: 11px; margin-bottom: 3px; }
+  .lastrow { gap: 6px; }
+  .lastcard, .lastcard .card.img { width: 50px; }
+  .lastcard span { font-size: 10px; margin-top: 2px; }
+}
+
+/* მიკროფონის ღილაკი ტელეფონზე პატარაა: შეხების არე უფრო დიდია, ვიდრე ხატულა */
+.mic::after { content: ''; position: absolute; inset: -11px; border-radius: 50%; }
+
+/* ტელეფონი: ცხრილი სრულად ჩანს, ამიტომ მარცხენა მოთამაშე მის ქვემოთ ჯდება */
+@media (orientation: landscape) and (max-height: 520px) {
+  .gtable .sw.left { top: auto; bottom: 96px; }
+}
+@media (orientation: landscape) and (max-height: 365px) {
+  .sp2row { min-height: 13px; line-height: 13px; }
+  .sp2tot { min-height: 14px; }
+  .gtable .sw.left { bottom: 88px; }
+}
+@media (orientation: landscape) and (max-height: 520px) and (max-width: 700px) {
+  .sp2row { grid-template-columns: 14px repeat(4, minmax(50px, 1fr)); }
+  .sp2name { max-width: 60px; }
+}
+
+/* დახმარების ფანჯრები: ვიწრო ტელეფონზე ტექსტი გადადის ახალ ხაზზე და აღარ იჭრება */
+.isteps { grid-template-columns: minmax(0, 1fr); }
+.isteps li > div { min-width: 0; overflow-wrap: anywhere; }
+.iui { white-space: normal; }

@@ -103,6 +103,7 @@ class Game {
     this.total = [0, 0, 0, 0];
     this.history = [];
     this.pulkaBonus = {};
+    this.lastTrick = null; // ბოლო დასრულებული ხელი (4 ბარათი)
     this.phase = 'init';
     this.startNextDeal();
   }
@@ -232,6 +233,7 @@ class Game {
 
   finishTrick() {
     if (this.phase !== 'trickEnd') return;
+    this.lastTrick = { plays: this.trick.plays, winner: this.winner };
     if (this.hands.every((h) => h.length === 0)) {
       this.endDeal();
       return;
@@ -330,6 +332,7 @@ class Game {
       bidTurn: g.bidTurn,
       trick: { plays: g.trick ? g.trick.plays : [], ledSuit: g.trick ? ledSuit(g.trick) : null },
       winner: g.winner,
+      lastTrick: g.lastTrick,
       hand,
       legal,
       forbiddenBid: seat === g.bidTurn ? g.forbiddenBid() : null,

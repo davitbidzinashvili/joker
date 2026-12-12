@@ -532,7 +532,7 @@ function renderTable() {
         if (G.phase === 'bidding' || G.phase === 'chooseTrump' || G.bids.some((b) => b == null)) return null;
         const diff = G.bids.reduce((a, b) => a + b, 0) - G.cards;
         if (diff === 0) return null;
-        return h('div', { class: 'tcdiff ' + (diff < 0 ? 'cut' : 'stuff') }, diff < 0 ? 'წაგლეჯვა: ' + -diff : 'შეტენვა: ' + diff);
+        return h('div', { class: 'tcdiff ' + (diff > 0 ? 'cut' : 'stuff') }, diff > 0 ? 'წაგლეჯვა: ' + diff : 'შეტენვა: ' + -diff);
       })()));
     for (const p of G.trick.plays) {
       const rel = (p.seat - my + 4) % 4;
@@ -546,6 +546,7 @@ function renderTable() {
   if (G) {
     const ab = actionsBar(R, G);
     if (ab.childNodes.length) frag.append(h('div', { class: 'actwrap' }, ab));
+    frag.append(...lastTrickEls(R, G));
   }
   if (G && G.hand && G.hand.length) {
     const fan = h('div', { class: 'fan' });
@@ -568,6 +569,25 @@ function renderTable() {
   renderScore();
 }
 
+
+/* ---------- ბოლო ოთხი ბარათი: ღილაკი ქვემოთ მარჯვნივ, დაჭერაზე ჩანს წინა ხელი ---------- */
+function toggleLastTrick(open) {
+  clearTimeout(S.lastTimer);
+  S.lastOpen = open;
+  if (open) S.lastTimer = setTimeout(() => toggleLastTrick(false), 6000);
+  if (S.room && S.room.game) renderTable();
+}
+
+function lastTrickEls(R, G) {
+  const lt = G.lastTrick;
+  if (!lt || G.phase === 'gameOver') return [];
+  const btn = h('button', { class: 'lastbtn', title: 'ბოლო ოთხი ბარათი', 'aria-label': 'ბოლო ოთხი ბარათი', 'aria-expanded': S.lastOpen ? 'true' : 'false', onclick: () => toggleLastTrick(!S.lastOpen) },
+    lt.plays.map((p) => h('img', { src: cardSrc(p.card), alt: '', draggable: 'false' })));
+  if (!S.lastOpen) return [btn];
+  return [btn, h('div', { class: 'lastbox', onclick: () => toggleLastTrick(false) },
+    h('div', { class: 'lasthead' }, 'ბოლო ხელი'),
+    h('div', { class: 'lastrow' }, lt.plays.map((p) => h('div', { class: 'lastcard' + (p.seat === lt.winner ? ' win' : '') }, cardEl(p.card), h('span', null, seatName(R, p.seat))))))];
+}
 
 /* ---------- ლოდინის ეკრანი: სანამ ოთხივე მოთამაშე არ შემოვა ---------- */
 function copyText(text, okMsg) {
@@ -611,6 +631,8 @@ function renderWait(R, el) {
 /* ---------- ქულების ცხრილი: ჩვეულებრივ მიმდინარე პულკა, ჰოვერზე — ოთხივე ---------- */
 const PULKA_DEALS = { 1: [1, 2, 3, 4, 5, 6, 7, 8], 2: [9, 9, 9, 9], 3: [8, 7, 6, 5, 4, 3, 2, 1], 4: [9, 9, 9, 9] };
 const PULKA_START = { 1: 0, 2: 8, 3: 12, 4: 20 };
+/* წყვილებში პარტნიორები (1-3 და 2-4) ცხრილში გვერდიგვერდ დგანან და ჯამი საერთო აქვთ */
+const scoreGroups = (G) => (G.mode === 'pairs' ? [[0, 2], [1, 3]] : [[0], [1], [2], [3]]);
 
 function renderScore() {
   const el = $('#scorepanel');
@@ -623,11 +645,14 @@ function renderScore() {
     return;
   }
   el.style.display = '';
-  const kids = [h('div', { class: 'sp2row sp2head' }, h('span', { class: 'sp2n' }), [0, 1, 2, 3].map((i) => h('span', { class: 'sp2name' }, seatName(R, i))))];
+  const groups = scoreGroups(G);
+  const order = groups.flat();
+  el.classList.toggle('pairs', G.mode === 'pairs');
+  const kids = [h('div', { class: 'sp2row sp2head' }, h('span', { class: 'sp2n' }), order.map((i) => h('span', { class: 'sp2name' }, seatName(R, i))))];
+  const running = [0, 0, 0, 0]; // ჯამი თამაშის დასაწყისიდან: ყოველი ნაწილი წინას ემატება
   for (let p = 1; p <= 4; p++) {
     const deals = PULKA_DEALS[p];
     const sec = h('div', { class: 'sp2pulka' + (p === G.pulka ? ' current' : '') });
-    let sums = [0, 0, 0, 0];
     const pb = G.pulkaBonus && G.pulkaBonus[p];
     deals.forEach((cnt, j) => {
       const idx = PULKA_START[p] + j;
@@ -635,13 +660,13 @@ function renderScore() {
       const live = !done && idx === G.dealIdx && G.phase !== 'gameOver';
       const row = h('div', { class: 'sp2row' + (idx === G.dealIdx ? ' cur' : '') }, h('span', { class: 'sp2n' }, cnt));
       const isLast = j === deals.length - 1;
-      for (let i = 0; i < 4; i++) {
+      for (const i of order) {
         let bid = '', score = '', cls = '';
         if (done) {
           bid = bl(done.bids[i]);
           score = done.scores[i];
           cls = done.bids[i] === done.tricks[i] ? 'ok' : 'bad';
-          sums[i] += done.scores[i];
+          running[i] += done.scores[i];
         } else if (live) {
           bid = G.bids && G.bids[i] != null ? bl(G.bids[i]) : '';
         }
@@ -659,7 +684,12 @@ function renderScore() {
     const started = deals.some((_, j) => PULKA_START[p] + j <= G.dealIdx);
     if (started) {
       const tot = h('div', { class: 'sp2row sp2tot' }, h('span', { class: 'sp2n' }));
-      for (let i = 0; i < 4; i++) tot.append(h('span', { class: 'sp2cell' }, h('b', { class: 'sp2t ' + (sums[i] + (pb ? pb.bonus[i] : 0) >= 100 ? 'ok' : 'bad'), title: pb && pb.kind[i] ? (pb.kind[i] === 'add' ? 'პრემია +' : 'ჩამოერთვა ') + Math.abs(pb.bonus[i]) : '' }, ((sums[i] + (pb ? pb.bonus[i] : 0)) / 100).toFixed(1))));
+      if (pb) for (let i = 0; i < 4; i++) running[i] += pb.bonus[i];
+      for (const g of groups) {
+        const sum = g.reduce((x, i) => x + running[i], 0);
+        const tip = g.filter((i) => pb && pb.kind[i]).map((i) => seatName(R, i) + ': ' + (pb.kind[i] === 'add' ? 'პრემია +' : 'ჩამოერთვა ') + Math.abs(pb.bonus[i])).join(', ');
+        tot.append(h('span', { class: 'sp2cell' + (g.length > 1 ? ' team' : '') }, h('b', { class: 'sp2t ' + (sum >= 100 ? 'ok' : 'bad'), title: tip }, (sum / 100).toFixed(1))));
+      }
       sec.append(tot);
     }
     kids.push(sec);
@@ -753,17 +783,18 @@ function seatName(R, i) { return R.seats[i] ? R.seats[i].name : '—'; }
 function scoreModal(R) {
   const G = R.game;
   const box = h('div', { class: 'modalbox' }, h('h2', null, '📊 ქულები'));
+  const groups = scoreGroups(G);
+  const order = groups.flat();
   const tbl = h('table', { class: 'score' });
-  const head = h('tr', null, h('th', null, '#'), h('th', null, 'ბარათი'), [0, 1, 2, 3].map((i) => h('th', null, seatName(R, i))));
+  const head = h('tr', null, h('th', null, '#'), h('th', null, 'ბარათი'), order.map((i) => h('th', null, seatName(R, i))));
   tbl.append(head);
   const fmt = (v) => h('span', { class: v < 0 ? 'neg' : 'pos' }, v);
   for (const d of G.history) {
     tbl.append(h('tr', null, h('td', null, d.dealIdx + 1), h('td', null, d.cards + (d.trump ? ' ' + SUIT_SYM[d.trump] : '')),
-      [0, 1, 2, 3].map((i) => h('td', null, h('span', { class: 'muted' }, bl(d.bids[i]) + '/' + d.tricks[i] + ' → '), fmt(d.scores[i])))));
+      order.map((i) => h('td', null, h('span', { class: 'muted' }, bl(d.bids[i]) + '/' + d.tricks[i] + ' → '), fmt(d.scores[i])))));
   }
-  tbl.append(h('tr', { class: 'total' }, h('td', { colspan: 2 }, 'ჯამი'), [0, 1, 2, 3].map((i) => h('td', null, G.total[i]))));
+  tbl.append(h('tr', { class: 'total' }, h('td', { colspan: 2 }, 'ჯამი'), groups.map((g) => h('td', { colspan: g.length }, g.reduce((x, i) => x + G.total[i], 0)))));
   box.append(h('div', { style: 'max-height:55vh;overflow:auto' }, tbl));
-  if (G.teams) box.append(h('p', null, 'გუნდი A (', seatName(R, 0), ' & ', seatName(R, 2), '): ', h('b', null, G.teams[0]), '  ·  გუნდი B (', seatName(R, 1), ' & ', seatName(R, 3), '): ', h('b', null, G.teams[1])));
   box.append(h('p', { class: 'muted', style: 'font-size:12px' }, 'ფორმატი: დაკვეთა/აღებული → ქულა'));
   box.append(h('div', { class: 'btnrow' }, h('button', { onclick: () => { S.modal = null; renderModal(); } }, 'დახურვა')));
   return box;
@@ -774,9 +805,9 @@ function finalModal(R) {
   const box = h('div', { class: 'modalbox', style: 'max-width:460px' }, h('h2', null, '🏆 თამაში დასრულდა'));
   const names = G.winners.map((i) => seatName(R, i));
   box.append(h('p', { class: 'winner' }, 'გამარჯვებული: ' + names.join(' & ')));
-  const order = [0, 1, 2, 3].sort((a, b) => G.total[b] - G.total[a]);
-  box.append(h('table', { class: 'score' }, order.map((i) => h('tr', null, h('td', null, seatName(R, i)), h('td', null, G.total[i])))));
-  if (G.teams) box.append(h('p', null, 'გუნდი A: ', h('b', null, G.teams[0]), ' · გუნდი B: ', h('b', null, G.teams[1])));
+  const sumOf = (g) => g.reduce((x, i) => x + G.total[i], 0);
+  const order = scoreGroups(G).sort((a, b) => sumOf(b) - sumOf(a));
+  box.append(h('table', { class: 'score' }, order.map((g) => h('tr', null, h('td', null, g.map((i) => seatName(R, i)).join(' & ')), h('td', null, sumOf(g))))));
   box.append(h('div', { class: 'btnrow' },
     h('button', { onclick: () => { S.modal = 'score'; renderModal(); } }, 'ცხრილი'),
     h('button', { class: 'primary', onclick: () => { S.modal = null; S.socket.emit('room:reset'); } }, 'ახალი თამაში ამავე ოთახში')));
@@ -800,19 +831,72 @@ function renderVoice() {
   if (S.screen === 'room' && S.room) renderTable();
 }
 
+async function askMic() {
+  try {
+    return await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
+  } catch (e) {
+    if (e && (e.name === 'OverconstrainedError' || e.name === 'TypeError')) return navigator.mediaDevices.getUserMedia({ audio: true });
+    throw e;
+  }
+}
+
+/* ნებართვა უარყოფილია: ბრაუზერი მეორედ თავად აღარ იკითხავს, ამიტომ ვაჩვენებთ, სად ჩაირთოს */
+function showMicHelp() {
+  closeInstallHelp();
+  const step = (n, ...txt) => h('li', null, h('span', { class: 'inum' }, n), h('div', null, ...txt));
+  const ui = (label) => h('b', { class: 'iui' }, label);
+  let steps;
+  if (IN_APP) {
+    steps = [
+      step(1, 'ამ შიდა ბრაუზერში (Messenger და სხვ.) მიკროფონი იბლოკება. დააჭირე ', ui('•••'), ' და აირჩიე ', ui(IS_IOS ? 'Safari-ში გახსნა' : 'Chrome-ში გახსნა'), '.'),
+      step(2, 'იქ ისევ დააჭირე მიკროფონს და აირჩიე ', ui('Allow'), ' (დაშვება).'),
+    ];
+  } else if (IS_IOS && navigator.standalone) {
+    steps = [
+      step(1, 'მთლიანად დახურე აპი და თავიდან გახსენი.'),
+      step(2, 'დააჭირე მიკროფონს და აირჩიე ', ui('Allow'), ' (დაშვება).'),
+      step(3, 'თუ არ იკითხა: ', ui('Settings → Apps → Safari → Microphone'), ' და აირჩიე ', ui('Ask'), '.'),
+    ];
+  } else if (IS_IOS) {
+    steps = [
+      step(1, 'მისამართის ზოლთან დააჭირე გვერდის მენიუს (', ui('aA'), ' ან მისი ხატულა) და აირჩიე ', ui('Website Settings'), '.'),
+      step(2, ui('Microphone'), ' → ', ui('Allow'), ' და განაახლე გვერდი.'),
+      step(3, 'თუ არ იკითხა: ', ui('Settings → Apps → Safari → Microphone'), ' და აირჩიე ', ui('Ask'), '.'),
+    ];
+  } else {
+    steps = [
+      step(1, 'დააჭირე ხატულას საიტის მისამართის მარცხნივ და გახსენი ', ui('ნებართვები'), '.'),
+      step(2, 'ჩართე ', ui('მიკროფონი'), ' და განაახლე გვერდი.'),
+    ];
+  }
+  const title = 'მიკროფონი დაბლოკილია';
+  document.body.append(h('div', { class: 'isheet', id: 'isheet', onclick: (e) => { if (e.target.id === 'isheet') closeInstallHelp(); } },
+    h('div', { class: 'ibox', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+      h('button', { class: 'iclose', 'aria-label': 'დახურვა', onclick: closeInstallHelp }, icon('close')),
+      h('h2', null, title),
+      h('p', { class: 'isub' }, 'ხმით სასაუბროდ დაუშვი მიკროფონი:'),
+      h('ol', { class: 'isteps' }, steps))));
+}
+
 async function joinVoice() {
   if (!window.isSecureContext) return toast('ხმა მუშაობს მხოლოდ HTTPS მისამართზე (ან localhost-ზე)');
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.RTCPeerConnection) {
     return toast(IN_APP ? 'ამ შიდა ბრაუზერში ხმა არ მუშაობს — გახსენი Chrome-ში ან Safari-ში' : 'ეს ბრაუზერი ხმოვან კავშირს არ უჭერს მხარს');
   }
-  await loadIce();
+  if (S.voice.starting) return;
+  S.voice.starting = true;
+  // iPhone: ნებართვა პირდაპირ შეხებისას უნდა მოვითხოვოთ — ქსელის მოთხოვნამდე, თორემ Safari შეიძლება აღარ იკითხოს
+  const ice = loadIce();
   try {
-    S.voice.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
+    S.voice.stream = await askMic();
   } catch (e) {
-    const why = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError') ? 'ნებართვა არ არის — დაუშვი მიკროფონი ბრაუზერის პარამეტრებში' : e && e.name === 'NotFoundError' ? 'მიკროფონი ვერ მოიძებნა' : (e && (e.message || e.name)) || '';
-    toast('მიკროფონზე წვდომა ვერ მოხერხდა: ' + why);
+    const n = e && e.name;
+    if (n === 'NotAllowedError' || n === 'SecurityError') showMicHelp();
+    else toast('მიკროფონზე წვდომა ვერ მოხერხდა: ' + (n === 'NotFoundError' ? 'მიკროფონი ვერ მოიძებნა' : n === 'NotReadableError' ? 'მიკროფონს სხვა აპი იყენებს' : (e && (e.message || n)) || ''));
     return;
-  }
+  } finally { S.voice.starting = false; }
+  await ice;
+  if (!S.room) return leaveVoiceLocal(); // სანამ ნებართვას ელოდებოდა, მაგიდიდან გავიდა
   S.voice.on = true;
   S.voice.muted = false;
   S.socket.emit('voice:join');
